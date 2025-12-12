@@ -1,0 +1,126 @@
+---
+title: "MATH 250 Final exam Problem 5"
+author: "Albert Ghazaryan"
+format: html
+embed-resources: true
+---
+
+```{r}
+#| message: false
+#| label: setup
+
+library(tidyverse)
+library(gt)
+library(readr)
+billboard <- read_csv("billboard.csv")
+```
+
+## Problem 5
+
+How do the musical characteristics of long-running Billboard #1 songs specifically happiness across decades and acousticness across genres vary among hits that stay at the top for more than ten weeks, and how does `Old Town Road` compare to these patterns?
+
+The inspiration behind this study came from this article named `A Change In Tune—70 Years of Music`.^[A Change In Tune article: <https://medium.com/@jasonosmond2001/a-change-in-tune-50-years-of-music-65450da87ab1>]
+
+```{r}
+#| fig-alt: A stacked histogram of happiness scores for number 1 songs lasting more than 10 weeks, grouped by decade
+
+billboard %>%
+  filter(weeks_at_number_one > 10) %>%
+  mutate(
+    year = as.numeric(substr(date, 1, 4)),
+    decade = floor(year / 10) * 10
+  ) %>%
+  ggplot(aes(x = happiness,
+             fill = factor(decade))) +
+  geom_histogram(binwidth = 10, 
+                 color = "black") +
+  scale_fill_brewer(palette = "Dark2") +
+  labs(
+    title = "Happiness Distribution by Decade\ #1 Songs with more than 10 Weeks at the Top",
+    x = "Happiness",
+    y = "Number of Songs",
+    fill = "Decade"
+  ) +
+  theme_minimal()
+```
+
+
+```{r}
+#| fig-alt: A table listing the five Billboard songs with the longest runs at number one among those with valid genre information.
+#| message: false
+#| warning: false
+
+billboard %>%
+  filter(!is.na(cdr_genre)) %>%
+  arrange(desc(weeks_at_number_one)) %>%
+  slice_head(n = 5) %>%
+  select(song, artist, weeks_at_number_one, cdr_genre, happiness, acousticness) %>%
+  gt() %>%
+  tab_header(
+    title = "Top 5 Longest-Running #1 Songs",
+    subtitle = "Includes Genre, Happiness, and Acousticness"
+  ) %>%
+  cols_label(
+    song = "Song",
+    artist = "Artist",
+    weeks_at_number_one = "Weeks at #1",
+    cdr_genre = "Genre",
+    happiness = "Happiness",
+    acousticness = "Acousticness"
+  )
+```
+
+```{r}
+#| fig-alt: A bar chart showing the average acousticness for each musical genre among Billboard number-one songs that remained at the top for more than ten weeks.
+
+otr <- billboard %>%
+  filter(song == "Old Town Road") %>%
+  filter(weeks_at_number_one > 10) %>%
+  select(cdr_genre, acousticness) %>%
+  slice(1)
+
+genre_avg <- billboard %>%
+  filter(weeks_at_number_one > 10) %>%
+  filter(!is.na(cdr_genre)) %>%
+  group_by(cdr_genre) %>%
+  summarise(mean_acousticness = mean(acousticness, na.rm = TRUE))
+
+ggplot(genre_avg,
+       aes(x = reorder(cdr_genre, mean_acousticness),
+           y = mean_acousticness,
+           fill = cdr_genre)) +
+  geom_col(color = "black") +
+  scale_fill_brewer(palette = "Dark2") +
+  labs(
+    title = "Average Acousticness by Genre\n#1 Songs with more 10 Weeks at the Top",
+    x = "Genre",
+    y = "Average Acousticness",
+    fill = "Genre"
+  ) +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+    annotate(
+    "text",
+    x = otr$cdr_genre,
+    y = otr$acousticness + 5, 
+    label = "Old Town Road",
+    size = 2.5,
+    color = "black",
+    fontface = "bold",
+    hjust = 0.5
+  ) +
+  annotate(
+    "segment",
+    x = otr$cdr_genre,
+    xend = otr$cdr_genre,
+    y = otr$acousticness,
+    yend = otr$acousticness + 4,
+    color = "black"
+  )
+```
+
+In this problem, I looked at whether the longest-running Billboard #1 songs share similar musical traits, focusing especially on Old Town Road. The first plot shows the happiness levels of songs that stayed at #1 for more than ten weeks. There isn’t a single pattern across decades, some hits are very upbeat while others are much darker but in the more recent years, songs tend to fall into a middle or higher happiness range. As shows in the table, Old Town Road sits right in the middle, suggesting that being extremely happy or sad is not what makes a song stay on top for a long time.
+
+The second plot compares average acousticness by genre. Pop and Electronic songs tend to be much more acoustic, while Hip Hop has the lowest acousticness overall. Since Old Town Road is a Hip Hop track, this fits the trend. Overall, the table and plots show that long-running #1 hits come from many genres and moods, so there isn't just one formula for success.
+
+
